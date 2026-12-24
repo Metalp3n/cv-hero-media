@@ -280,14 +280,34 @@ const SITE = window.CV_DAY_SEND || null;
 let db = null;
 if (!SITE && window.claude && claude.use) claude.use('db').then(d => { db = d; }, () => {});
 const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error('slow'); })]);
-async function deliver(lead) {
+/* The site asks every form for Cloudflare's human check. It runs on the page's own hidden form, outside this frame, silently for most people.
+   If it wants to be seen, the page brings its box up over the bottom of the screen until the visitor has answered it. */
+async function humanCheck(onAsk) {
+  let host, holder, box;
+  try { host = window.parent; holder = host.document.getElementById('cv-day-form'); box = holder && holder.querySelector('.cf-turnstile'); } catch (e) { return { token: '' }; }
+  if (!box || !host.turnstile) return { token: '' };
+  const read = () => { try { return host.turnstile.getResponse(box) || ''; } catch (e) { return ''; } };
+  let token = read();
+  for (let i = 0; i < 12 && !token; i++) { await sleep(250); token = read(); }
+  if (!token) {
+    holder.classList.add('cv-show'); if (onAsk) onAsk();
+    for (let i = 0; i < 360 && !token; i++) { await sleep(250); token = read(); }
+    holder.classList.remove('cv-show');
+  }
+  return { token, needed: true, reset: () => { try { host.turnstile.reset(box); } catch (e) {} } };
+}
+async function deliver(lead, onAsk) {
   if (SITE) {
+    const check = await humanCheck(onAsk);
+    if (check.needed && !check.token) return false;
     const fd = new FormData(), put = (k, v) => fd.append('form_fields[' + k + ']', v);
+    if (check.token) fd.append('cf-turnstile-response', check.token);
     fd.append('post_id', SITE.post); fd.append('form_id', SITE.form); fd.append('queried_id', SITE.post); fd.append('referer_title', 'Spend a day there');
     put('name', lead.name); put('email', lead.email); put('when', lead.when); put('who', lead.who);
     put('day', lead.turns.map(t => t.time + '  ' + t.pick).join('\n')); put('sentence', lead.sentence);
     fd.append('action', 'elementor_pro_forms_send_form'); fd.append('referrer', SITE.page);
-    const r = await within(fetch(SITE.url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(x => x.json()), 20000);
+    let r = null;
+    try { r = await within(fetch(SITE.url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(x => x.json()), 20000); } finally { if (check.reset) check.reset(); }
     return !!(r && r.success);
   }
   if (!db) return false;
@@ -307,7 +327,7 @@ $('viewForm').addEventListener('submit', async e => {
   btn.disabled = true; btn.textContent = 'Sending';
   const lead = { name, email, when: val('fWhen'), who: val('fWho'), turns: taken.map(t => ({ time: t.time, pick: t.result })), sentence: $('brief').textContent, sent: new Date().toISOString() };
   let saved = false;
-  try { saved = await deliver(lead); } catch (x) { saved = false; }
+  try { saved = await deliver(lead, () => { btn.textContent = 'One quick check below'; }); } catch (x) { saved = false; }
   btn.disabled = false; btn.textContent = 'Send it';
   if (SITE && !saved) return fail(null, "That didn't go through. Give it one more try.");
   $('sentName').textContent = name.split(/\s+/)[0];
