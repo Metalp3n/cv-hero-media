@@ -46,16 +46,20 @@ const IM = (() => {
     if (jobs[key]) return jobs[key];
     jobs[key] = new Promise(resolve => {
       queue.push(async () => {
-        try {
-          const res = await fetch(path);
-          if (!res.ok) throw new Error(path);
-          if (audio) {
-            const raw = await res.arrayBuffer();
-            if (actx) api.buffers[key] = await new Promise((ok, no) => actx.decodeAudioData(raw, ok, no));
-          } else {
-            api.urls[key] = URL.createObjectURL(await res.blob());
-          }
-        } catch (e) { /* a missing sound or picture never stops the experience */ }
+        /* three tries: a phone signal drops, and a CDN can refuse one file of a burst the first time it is asked for it */
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const res = await fetch(path);
+            if (!res.ok) throw new Error(path);
+            if (audio) {
+              const raw = await res.arrayBuffer();
+              if (actx) api.buffers[key] = await new Promise((ok, no) => actx.decodeAudioData(raw, ok, no));
+            } else {
+              api.urls[key] = URL.createObjectURL(await res.blob());
+            }
+            break;
+          } catch (e) { await new Promise(r => setTimeout(r, 500 * (attempt + 1))); /* after the last try: a missing sound or picture never stops the experience */ }
+        }
         resolve();
       });
       pump();
