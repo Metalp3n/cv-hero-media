@@ -8,10 +8,12 @@ const { $, sleep, reduced } = IM;
 const STOPS = [
   { key: 'who', time: '9:15 a.m.', sun: '16%', period: 0, bed: 'bed_day', q: 'Which side is yours?', vo: 'walk_who',
     l: { tag: 'The quiet side', result: 'The quiet side', scene: 'r_who_l', x: 'rx_who_l', amb: 'bed_day', line: 'arr_who_l', brief: 'An adults-only resort' },
-    r: { tag: 'The family side', result: 'The family side', scene: 'r_who_r', x: 'rx_who_r', line: 'arr_who_r', brief: 'A family resort' } },
+    r: { tag: 'The family side', result: 'The family side', scene: 'r_who_r', x: 'rx_who_r', line: 'real_who_r', brief: 'A family resort' } },
   { key: 'day', time: '11:30 a.m.', sun: '32%', period: 0, bed: 'bed_day', q: 'Beach, or pool?', vo: 'walk_day',
-    l: { tag: 'The beach', result: 'A net over the water', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on calm, clear water' },
-    r: { tag: 'The pool', result: 'The pool', scene: 'r_day_r', x: 'rx_day_r', amb: 'bed_day', line: 'real_day_r', brief: 'built around the pool' } },
+    l: { tag: 'The beach', result: 'A chair on the sand', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on a white-sand beach' },
+    /* kids = what this side becomes once the visitor has taken the family side at the first stop */
+    r: { tag: 'The pool', result: 'The pool', scene: 'r_day_r', x: 'rx_day_r', amb: 'bed_day', line: 'real_day_r', brief: 'built around the pool',
+         kids: { scene: 'r_day_r_k', x: 'rx_day_r_k', amb: 'r_who_r', line: 'real_day_r_k' } } },
   { key: 'food', time: '1:00 p.m.', sun: '43%', period: 1, bed: 'bed_day', q: 'A menu, or the big spread?', vo: 'walk_food',
     l: { tag: 'A menu', result: 'A table by the water', scene: 'r_food_l', x: 'rx_food_l', amb: 'bed_day', line: 'real_food_l', brief: 'lunch at a table by the water' },
     r: { tag: 'The big spread', result: 'The big spread', scene: 'r_food_r', x: 'rx_food_r', line: 'real_food_r', brief: 'a big spread at lunch' } },
@@ -32,9 +34,10 @@ const STOPS = [
 IM.lines = {
   open: "Good morning. It's 6:42. You made it.",
   arr_who_l: 'The quiet side. Grown-ups only, and it sounds like it.',
-  arr_who_r: "The family side. Somebody's already in the splash park.",
-  real_day_l: 'The beach. Flat, clear water. That net is yours.',
+  real_who_r: "The family side. Somebody's already on the slides.",
+  real_day_l: 'The beach. White sand, clear water. That chair is yours.',
   real_day_r: 'The pool. Yes, those are hammocks in it.',
+  real_day_r_k: "The pool. You walk in like it's a beach.",
   real_food_l: 'A table by the water. Somebody brings the menu.',
   real_food_r: 'The big spread. Take a lap before you commit.',
   arr_do_l: 'A hammock. Wake me for dinner.',
@@ -49,6 +52,7 @@ IM.lines = {
 const BEAT = 576.9, LEAD = 559; /* the reel's cuts land on the beats of the music bed (104 bpm, first beat at 559 ms) */
 
 const end = $('end'), cover = $('cover'), stage = IM.stage, lids = $('lids');
+stage.addEventListener('scroll', () => { if (stage.scrollTop || stage.scrollLeft) { stage.scrollTop = 0; stage.scrollLeft = 0; } });   /* belt and braces for browsers without overflow: clip */
 let taken = [];
 /* every cut goes through here so a clip never inherits the double speed the reel gives the walks */
 const cut = async (clip, loop, rate) => { const v = await IM.filmCut(clip, loop); v.playbackRate = rate || 1; return v; };
@@ -56,21 +60,27 @@ const cut = async (clip, loop, rate) => { const v = await IM.filmCut(clip, loop)
 /* ---------- loading: the morning first, then each stop behind it ---------- */
 const needWalk = c => Promise.all([IM.shot(c), IM.load('s-' + c, 'media/amb-' + c + '.mp3', true)]);
 const needScene = w => w.amb ? Promise.all([IM.shot(w.scene), IM.still(w.scene, w.scene + '.jpg')]) : IM.clip(w.scene); /* a scene that raises a background bed has no sound file of its own */
+const forKids = w => Object.assign({}, w, w.kids);
+const sides = s => [s.l, s.r].flatMap(w => w.kids ? [w, forKids(w)] : [w]);
 const needStop = i => {
   const s = STOPS[i];
   return Promise.all([IM.shot('idle_' + s.key), IM.still('fork_' + s.key, 'idle_' + s.key + '.jpg'), needWalk(s.key + '_l'), needWalk(s.key + '_r'),
-    needScene(s.l), needScene(s.r), IM.voice(s.vo), s.voKids ? IM.voice(s.voKids) : null, IM.voice(s.l.line), IM.voice(s.r.line)]);
+    IM.voice(s.vo), s.voKids ? IM.voice(s.voKids) : null].concat(sides(s).map(needScene), sides(s).map(w => IM.voice(w.line))));
 };
 const beds = () => Promise.all([IM.load('s-bed_day', 'media/amb-chair_a.mp3', true), IM.load('s-bed_night', 'media/amb-night_a.mp3', true)]);
 const REEL_SHOTS = ['t_plane', 'x_bfast_a', 't_golden', 't_last'];
 const reelBase = () => Promise.all([IM.voice('there_fin'), IM.sound('music', 'reel.mp3')].concat(REEL_SHOTS.map(IM.shot)));
-const needReel = () => Promise.all([reelBase()].concat(taken.map(t => IM.shot(t.x)), taken.map(t => IM.shot('f_' + t.clip))));
+/* Loading keeps two stops ahead of the visitor and no more, so somebody who leaves early has not downloaded the whole day.
+     want(n) = stop n, or the reel's own shots once n runs past the last stop. Each is fetched once. */
+const ready = [];
+const want = n => ready[n] || (ready[n] = n < STOPS.length ? needStop(n) : reelBase());
+const ahead = async n => { for (let k = n; k <= Math.min(n + 2, STOPS.length); k++) await want(k); };
+const needReel = () => Promise.all([want(STOPS.length)].concat(taken.map(t => IM.shot(t.x)), taken.map(t => IM.shot('f_' + t.clip))));
 IM.still('open', 'open.jpg').then(() => { if (IM.urls['p-open']) $('eye').style.backgroundImage = 'url(' + IM.urls['p-open'] + ')'; })
   .then(() => Promise.all([IM.clip('open'), IM.voice('open'), IM.voice('there_go'), beds()]))
   .then(async () => {
     const b = $('start'); b.disabled = false; b.textContent = 'Wake up there';
-    for (let i = 0; i < STOPS.length; i++) await needStop(i);
-    await reelBase();
+    await want(0); await want(1);
   });
 
 /* ---------- the roll: one frame per stop, shown on the time card ---------- */
@@ -143,7 +153,8 @@ async function day() {
     await IM.card(s.time, { sub: i === 0 ? "Coffee's done. Walk with me." : '', sun: s.sun, period: s.period });
     IM.scrim(false);
     IM.ambStopAll(1.1, s.bed); IM.ambTo(s.bed, 0.55, 1.2);
-    await Promise.all([needStop(i), i === 0 ? IM.say('there_go', false) : sleep(1500)]);
+    ahead(i);
+    await Promise.all([want(i), i === 0 ? IM.say('there_go', false) : sleep(1500)]);
     if (!IM.live(id)) return;
 
     await cut('idle_' + s.key, true);
@@ -161,7 +172,7 @@ async function day() {
     if (!d || !IM.live(id)) return;
 
     IM.hush(); IM.blip('tick');
-    const clip = s.key + '_' + d, won = s[d];
+    const clip = s.key + '_' + d, won = kids && s[d].kids ? forKids(s[d]) : s[d];
     const video = await cut(clip, false);
     const amb = sceneAmb(won);
     if (s.approach) {
