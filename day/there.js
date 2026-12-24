@@ -10,7 +10,7 @@ const STOPS = [
     l: { tag: 'The quiet side', result: 'The quiet side', scene: 'r_who_l', x: 'rx_who_l', amb: 'bed_day', line: 'arr_who_l', brief: 'An adults-only resort' },
     r: { tag: 'The family side', result: 'The family side', scene: 'r_who_r', x: 'rx_who_r', line: 'real_who_r', brief: 'A family resort' } },
   { key: 'day', time: '11:30 a.m.', sun: '32%', period: 0, bed: 'bed_day', q: 'Beach, or pool?', vo: 'walk_day',
-    l: { tag: 'The beach', result: 'A chair on the sand', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on a white-sand beach' },
+    l: { tag: 'The beach', result: 'The beach', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on a white-sand beach' },
     /* kids = what this side becomes once the visitor has taken the family side at the first stop */
     r: { tag: 'The pool', result: 'The pool', scene: 'r_day_r', x: 'rx_day_r', amb: 'bed_day', line: 'real_day_r', brief: 'built around the pool',
          kids: { scene: 'r_day_r_k', x: 'rx_day_r_k', amb: 'r_who_r', line: 'real_day_r_k' } } },
@@ -35,7 +35,7 @@ IM.lines = {
   open: "Good morning. It's 6:42. You made it.",
   arr_who_l: 'The quiet side. Grown-ups only, and it sounds like it.',
   real_who_r: "The family side. Somebody's already on the slides.",
-  real_day_l: 'The beach. White sand, clear water. That chair is yours.',
+  real_day_l: 'The beach. White sand, clear water. Pick your shade.',
   real_day_r: 'The pool. Yes, those are hammocks in it.',
   real_day_r_k: "The pool. You walk in like it's a beach.",
   real_food_l: 'A table by the water. Somebody brings the menu.',
@@ -55,7 +55,11 @@ const end = $('end'), cover = $('cover'), stage = IM.stage, lids = $('lids');
 stage.addEventListener('scroll', () => { if (stage.scrollTop || stage.scrollLeft) { stage.scrollTop = 0; stage.scrollLeft = 0; } });   /* belt and braces for browsers without overflow: clip */
 let taken = [];
 /* every cut goes through here so a clip never inherits the double speed the reel gives the walks */
-const cut = async (clip, loop, rate) => { const v = await IM.filmCut(clip, loop); v.playbackRate = rate || 1; return v; };
+const cut = async (clip, loop, rate) => {
+  const v = await IM.filmCut(clip, loop); v.playbackRate = rate || 1;
+  setTimeout(() => { if (v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 350);   /* a clip a phone left paused gets one more push */
+  return v;
+};
 
 /* ---------- loading: the morning first, then each stop behind it ---------- */
 const needWalk = c => Promise.all([IM.shot(c), IM.load('s-' + c, 'media/amb-' + c + '.mp3', true)]);
