@@ -16,9 +16,9 @@
 .cover.leaving .eye{filter:blur(0)}
 .cover.leaving .eye-in{animation:none;clip-path:ellipse(160% 160% at 50% var(--ey,40%));filter:none}
 @keyframes breathe{0%,100%{clip-path:ellipse(45% 4.2% at 50% var(--ey,40%))}50%{clip-path:ellipse(45% 7.6% at 50% var(--ey,40%))}}
-@media (max-height:900px){.cover{--ey:36%}}
-@media (max-height:780px){.cover{--ey:27%}}
-@media (max-height:680px){.cover{--ey:19%}}
+@media (max-height:900px){.cover{--ey:36%;--eh:13%}}
+@media (max-height:780px){.cover{--ey:27%;--eh:12%}}
+@media (max-height:680px){.cover{--ey:19%;--eh:10%}}
 
 /* the stage must never scroll: a tapped form field (or anything else brought into view) would otherwise slide the whole picture off its frame */
 .stage{overflow:hidden;overflow:clip}
@@ -38,6 +38,24 @@
 .film.push video.on{animation:push 11s ease-out both}
 @keyframes push{from{transform:scale(1)}to{transform:scale(1.08)}}
 .stage[data-wide="1"] .caption{width:calc(var(--pw) - 44px)}
+
+/* The cover dreams: every few seconds the sleeping eye opens on one of the real places, then closes again. */
+.cover{--eh:15%}
+.dream{position:absolute;z-index:1;left:var(--pl);width:var(--pw);top:calc(var(--ey,40%) - var(--eh));height:calc(var(--eh) * 2);overflow:hidden;pointer-events:none;
+  clip-path:ellipse(45% 0% at 50% 50%);transition:clip-path .9s var(--ease),opacity .3s}
+.dream.peek{clip-path:ellipse(47% 49% at 50% 50%)}
+.dream i{position:absolute;inset:0;background:#0a3a33 center/cover no-repeat;transform:scale(1.14);transition:transform 3.2s ease-out}
+.dream.peek i{transform:scale(1)}
+.dream::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,19,15,0) 58%,rgba(0,19,15,.6) 100%)}
+.cover.leaving .dream{opacity:0}
+/* on a wide screen the cover's words sit in the same centre column as everything after them, under the eye */
+@media (min-width:860px){.cover-copy{left:50%;right:auto;bottom:7vh;width:min(520px,calc(100vw - 48px));padding:0;transform:translateX(-50%)}}
+.skip{display:block;margin:12px 0 0}
+.skip[hidden]{display:none}
+.sheet .match{display:inline-block;margin:0 0 12px;padding:6px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-size:14px;font-weight:600}
+.share{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.14)}
+.share .share-t{margin:0 0 4px;font-weight:600;color:#fff}
+.share p{font-size:15px}
 .way:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .way-tag{position:absolute;z-index:1;bottom:9%;display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:999px;background:var(--sand);color:var(--ink);
   font-weight:600;font-size:14.5px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.42);animation:nudge-l 1.8s ease-in-out infinite}
@@ -46,6 +64,69 @@
 .way.r .way-tag{right:12px;animation-name:nudge-r}
 @keyframes nudge-l{0%,100%{transform:translateX(0)}50%{transform:translateX(-5px)}}
 @keyframes nudge-r{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+
+/* A choice is two halves: a thin line down the middle says so on every one of them (Mike liked the accidental one, 2026-12-24). */
+.split{position:absolute;z-index:4;top:30%;bottom:0;left:calc(var(--pl) + var(--pw) / 2 - 1px);width:2px;pointer-events:none;opacity:0;transition:opacity .5s;
+  background:linear-gradient(to bottom,rgba(246,243,238,0),rgba(246,243,238,.8) 16%,rgba(246,243,238,.8) 80%,rgba(246,243,238,.4));box-shadow:0 0 14px rgba(0,19,15,.5)}
+.stage.ways-on .split{opacity:1}
+.way:active::after{opacity:1}
+
+/* The last four turns: the same day, still on film, asking when, who, a name and an address. One question a screen, no form. */
+.asks{position:absolute;z-index:7;inset:0;pointer-events:none}
+.asks[hidden]{display:none}
+.apanel{position:absolute;left:calc(var(--pl) + 10px);width:calc(var(--pw) - 20px);bottom:10px;pointer-events:auto;padding:14px 14px 12px;border-radius:24px;
+  background:rgba(0,26,22,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);animation:rise .5s var(--ease) both}
+.stage[data-wide="1"] .apanel{left:calc(var(--pl) + (var(--pw) - min(440px, var(--pw) - 20px)) / 2);width:min(440px, calc(var(--pw) - 20px))}
+.asks.typing .apanel{bottom:auto;top:31%}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.astep[hidden],.apanel [hidden]{display:none}
+.seg{display:flex;gap:4px;padding:4px;margin:0 0 10px;border-radius:999px;background:rgba(255,255,255,.08)}
+.seg button{flex:1;min-height:38px;border:0;border-radius:999px;background:transparent;font-size:14px;font-weight:600;color:rgba(255,255,255,.72);cursor:pointer}
+.seg button.on{background:var(--sand);color:var(--ink)}
+.jump{display:flex;gap:6px;overflow-x:auto;margin:0 -4px 8px;padding:0 4px 2px;scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;min-height:34px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:transparent;font-size:13px;font-weight:600;cursor:pointer}
+.jump button.on{border-color:var(--gold);color:var(--gold)}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;font-weight:600;letter-spacing:.08em;color:rgba(255,255,255,.5);text-align:center;padding-bottom:4px}
+.cal{position:relative;max-height:min(36vh,312px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.cal::-webkit-scrollbar{display:none}
+@media (max-height:720px){.cal{max-height:min(29vh,312px)}}
+.cal h3{margin:10px 0 4px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.cal h3:first-child{margin-top:0}
+.mo{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.d{position:relative;min-height:42px;border:0;padding:0;background:transparent;font-size:16px;font-weight:500;cursor:pointer;border-radius:0}
+.d.off{opacity:.26;cursor:default}
+.d.pre{opacity:.4}
+.d.in{background:rgba(244,163,41,.22)}
+.d.a,.d.b{color:var(--ink);font-weight:600;background:none}
+.d.a::before,.d.b::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--gold)}
+.d.a.span{background:linear-gradient(to right,transparent 50%,rgba(244,163,41,.22) 50%)}
+.d.b{background:linear-gradient(to left,transparent 50%,rgba(244,163,41,.22) 50%)}
+.d.today::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--coral)}
+.cal .mo,.cal .d{isolation:isolate}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.months button{min-height:44px;border:1px solid rgba(255,255,255,.22);border-radius:12px;background:transparent;font-size:14px;font-weight:600;cursor:pointer}
+.months button.on{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.count{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;font-size:17px;font-weight:500}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:46px;height:46px;border:1.5px solid rgba(255,255,255,.4);border-radius:50%;background:transparent;font-size:24px;line-height:1;cursor:pointer}
+.stepper button:disabled{opacity:.3;cursor:default}
+.stepper b{min-width:34px;text-align:center;font-family:var(--display);font-weight:400;font-size:34px;line-height:1}
+.ages{display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px 2px}
+.ages label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)}
+.ages select{min-height:40px;padding:0 10px;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:#012a24;color:#fff;font:inherit;font-size:16px}
+.said.recap{margin:0 2px 6px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,.74);text-align:center}
+.said{margin:10px 2px 0;font-size:15px;line-height:1.35;font-weight:500;color:#fff;min-height:1.35em}
+.write{display:block;width:100%;margin:6px 0 2px;padding:4px 0 8px;border:0;border-bottom:2px solid var(--gold);border-radius:0;background:transparent;color:#fff;text-align:center;
+  font-family:var(--display);font-size:clamp(34px,10vw,46px);line-height:1.05;letter-spacing:.01em}
+.write.plain{font-family:var(--body);font-size:21px;font-weight:500;padding:12px 0 12px}
+.write::placeholder{color:rgba(255,255,255,.34)}
+.write:focus{outline:none}
+.apanel .err{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(255,124,91,.16);border:1px solid rgba(255,124,91,.6);font-size:14px;color:#fff}
+.anav{display:flex;align-items:center;gap:14px;margin-top:12px}
+.anav .btn{flex:1;min-height:52px}
+.anav .link{flex:none;padding:10px 4px}
+.apanel button:focus-visible,.apanel select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 /* The blink: two soft eyelids close over the end of a walk and open on the moment you walked to. */
 .lids{position:absolute;z-index:2;top:0;height:100%;left:var(--pl);width:var(--pw);overflow:hidden;pointer-events:none}
@@ -72,15 +153,8 @@
 .strip small{display:block;margin-top:5px;font-size:clamp(9.5px,2.6vw,11px);font-weight:600;color:rgba(255,255,255,.74);white-space:nowrap}
 /* The send step: the same sheet turns into a short form, then a thank-you. */
 .sheet [hidden]{display:none}
-.sheet h2.sm{font-size:clamp(32px,9vw,42px)}
-.field{display:block;margin:0 0 12px;font-size:13px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.82)}
-.field input{display:block;width:100%;margin-top:6px;min-height:50px;padding:0 14px;border:1.5px solid rgba(255,255,255,.26);border-radius:14px;background:rgba(255,255,255,.08);
-  color:#fff;font:inherit;font-size:16px;font-weight:500;letter-spacing:0}
-.field input::placeholder{color:rgba(255,255,255,.42);font-weight:400}
-.field input:focus-visible{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(244,163,41,.28)}
-.sheet .err{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,124,91,.16);border:1px solid rgba(255,124,91,.6);font-size:14px;color:#fff}
 .sheet .brief{margin:0 0 14px;padding:1px 0 1px 13px;border-left:3px solid var(--gold);font-size:17px;line-height:1.4;font-weight:500;color:#fff}
-@media (prefers-reduced-motion:reduce){.eye,.eye-in{transition-duration:.01s !important;animation:none !important}.way-tag,.roll i.new{animation:none}.lids,.flash{display:none}}
+@media (prefers-reduced-motion:reduce){.eye,.eye-in{transition-duration:.01s !important;animation:none !important}.way-tag,.roll i.new{animation:none}.lids,.flash,.dream{display:none}}
 </style>
 </head>
 <body>
@@ -102,51 +176,77 @@
   </div>
   <div class="lids" id="lids" aria-hidden="true"><i></i><i></i></div>
   <div class="flash" id="flash" aria-hidden="true"></div>
+  <i class="split" aria-hidden="true"></i>
   <button class="way l" id="wayL" type="button"><span class="way-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="wayLt"></span></span></button>
   <button class="way r" id="wayR" type="button"><span class="way-tag"><span id="wayRt"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>
 
   <section class="end" id="end" aria-label="Your day">
     <div class="sheet" id="sheet">
       <div id="viewDay">
-        <p class="eyebrow">The day you just walked</p>
-        <h2><span>It's a real place.</span> <span>I know which one.</span></h2>
+        <p class="eyebrow" id="dayEyebrow">The day you just walked</p>
+        <h2><span id="dayH1">It's a real place.</span> <span id="dayH2">I know which one.</span></h2>
         <ul class="strip" id="strip"></ul>
+        <p class="match" id="match" hidden></p>
         <p class="brief" id="brief"></p>
-        <p>Tell me when you'd go. I'll send you the two or three resorts where that's an ordinary day.</p>
+        <p id="dayP">Tell me when you'd go. I'll send you the two or three resorts where that's an ordinary day.</p>
         <button class="btn" id="send" type="button">Send my day to Mike</button>
-        <div class="row"><button class="link" id="rewatch" type="button">Watch my reel again</button><button class="link" id="again" type="button">Walk it again</button></div>
-        <p class="fine">The places you stopped at are real resorts, all but dinner on the sand. The walks between them are illustrations.</p>
+        <div class="row"><button class="link" id="rewatch" type="button">Watch again</button><button class="link" id="again" type="button">Walk again</button><button class="link" id="shareLink" type="button">Share my day</button></div>
+        <p class="fine" id="shareNote1" hidden></p>
+        <p class="fine" id="dayFine">The places you stopped at are real resorts, all but dinner on the sand. The walks between them are illustrations.</p>
       </div>
-      <form id="viewForm" hidden novalidate>
-        <p class="eyebrow">Send your day to Mike</p>
-        <h2 class="sm">Where do I send your resorts?</h2>
-        <label class="field">Your name<input id="fName" name="name" type="text" autocomplete="name" autocapitalize="words" placeholder="Jamie Ortiz"></label>
-        <label class="field">Email<input id="fEmail" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="jamie@example.com"></label>
-        <label class="field">When would you go?<input id="fWhen" name="when" type="text" autocomplete="off" placeholder="March, about a week"></label>
-        <label class="field">Who's going?<input id="fWho" name="who" type="text" autocomplete="off" placeholder="Two adults, two kids (6 and 9)"></label>
-        <p class="err" id="fErr" role="alert" hidden></p>
-        <button class="btn" id="fSend" type="submit">Send it</button>
-        <div class="row"><button class="link" id="fBack" type="button">Back to my day</button></div>
-        <p class="fine">Your seven turns and the sentence about your resort go with it. Nothing else does.</p>
-      </form>
       <div id="viewSent" hidden>
         <p class="eyebrow">Sent</p>
         <h2><span>Got it, <span id="sentName" style="display:inline"></span>.</span> <span>Leave it with me.</span></h2>
         <p id="sentText"></p>
         <p class="note" id="sentNote"></p>
-        <div class="row"><button class="link" id="rewatch2" type="button">Watch my reel again</button><button class="link" id="again2" type="button">Walk it again</button></div>
+        <div class="share">
+          <p class="share-t">Going with someone?</p>
+          <p>Send them your day. They watch your reel, walk their own, and see how many turns you two match.</p>
+          <button class="btn ghost" id="share" type="button">Send my day to them</button>
+          <p class="fine" id="shareNote2" hidden></p>
+        </div>
+        <div class="row"><button class="link" id="rewatch2" type="button">Watch again</button><button class="link" id="again2" type="button">Walk again</button></div>
       </div>
+    </div>
+  </section>
+
+  <section class="asks" id="asks" aria-label="Four last questions" hidden>
+    <div class="apanel" id="aPanel">
+      <div class="astep" id="sWhen">
+        <div class="seg"><button type="button" id="wExact" class="on">I have dates</button><button type="button" id="wMonth">Just a month</button></div>
+        <div id="calWrap">
+          <div class="jump" id="calJump"></div>
+          <div class="dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+          <div class="cal" id="cal"></div>
+        </div>
+        <div id="monWrap" hidden>
+          <div class="months" id="months"></div>
+          <div class="count"><span>About how many nights?</span><div class="stepper"><button type="button" id="nMinus" aria-label="Fewer nights">&minus;</button><b id="nVal">7</b><button type="button" id="nPlus" aria-label="More nights">+</button></div></div>
+        </div>
+        <p class="said" id="whenSaid" aria-live="polite"></p>
+      </div>
+      <div class="astep" id="sWho" hidden>
+        <div class="count"><span>Adults</span><div class="stepper"><button type="button" id="aMinus" aria-label="Fewer adults">&minus;</button><b id="aVal">2</b><button type="button" id="aPlus" aria-label="More adults">+</button></div></div>
+        <div class="count"><span>Kids</span><div class="stepper"><button type="button" id="kMinus" aria-label="Fewer kids">&minus;</button><b id="kVal">0</b><button type="button" id="kPlus" aria-label="More kids">+</button></div></div>
+        <div class="ages" id="ages"></div>
+      </div>
+      <div class="astep" id="sName" hidden><input class="write" id="fName" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" aria-label="Your name"></div>
+      <div class="astep" id="sMail" hidden><p class="said recap" id="mailSaid"></p><input class="write plain" id="fEmail" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="you@email.com" aria-label="Your email"></div>
+      <p class="err" id="fErr" role="alert" hidden></p>
+      <div class="anav"><button class="link" id="aBack" type="button">Back</button><button class="btn" id="aNext" type="button">Next</button></div>
     </div>
   </section>
 
   <section class="cover" id="cover">
     <div class="eye"><div class="eye-in" id="eye"></div></div>
-    <div class="cover-copy">
-      <p class="eyebrow">Don't know where to stay yet?</p>
-      <h1>Show me your perfect day.</h1>
-      <p class="lede">My questionnaire, without the form. Spend a day at a resort your way, in seven taps. Add when and who's going, and I'll match you to where that day is real. Three minutes, best with sound.</p>
-      <p class="bonus">Bonus: you get a reel of your day at the end.</p>
+    <div class="dream" id="dream" aria-hidden="true"><i></i></div>
+    <div class="cover-copy" id="covCopy">
+      <p class="eyebrow" id="covEyebrow">Don't know where to stay yet?</p>
+      <h1 id="covH">Show me your perfect day.</h1>
+      <p class="lede" id="covLede">My questionnaire, without the form. Spend a day at a resort your way, in seven taps. Add when and who's going, and I'll match you to where that day is real. Three minutes, best with sound.</p>
+      <p class="bonus" id="covBonus">Bonus: you get a reel of your day at the end.</p>
       <button class="btn" id="start" type="button" disabled>Loading the morning</button>
+      <button class="link skip" id="skip" type="button" hidden>Skip to my own day</button>
       <p class="from">From Mike at Caballeros Vacations</p>
     </div>
   </section>
