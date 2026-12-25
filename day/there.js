@@ -8,7 +8,7 @@ const { $, sleep, reduced } = IM;
 const STOPS = [
   { key: 'who', time: '9:15 a.m.', sun: '16%', period: 0, bed: 'bed_day', q: 'Which side is yours?', vo: 'walk_who',
     l: { tag: 'The quiet side', result: 'The quiet side', scene: 'r_who_l', x: 'rx_who_l', amb: 'bed_day', line: 'arr_who_l', brief: 'An adults-only resort' },
-    r: { tag: 'The family side', result: 'The family side', scene: 'r_who_r', x: 'rx_who_r', line: 'real_who_r', brief: 'A family resort' } },
+    r: { tag: 'The family side', result: 'Family fun', scene: 'r_who_r', x: 'rx_who_r', line: 'real_who_r', brief: 'A family resort' } },
   { key: 'day', time: '11:30 a.m.', sun: '32%', period: 0, bed: 'bed_day', q: 'Beach, or pool?', vo: 'walk_day',
     l: { tag: 'The beach', result: 'The beach', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on a white-sand beach' },
     /* kids = what this side becomes once the visitor has taken the family side at the first stop */
@@ -67,12 +67,28 @@ function track(name, data) {
   try { const p = window.parent; if (p.clarity) p.clarity('event', name); if (p.gtag) p.gtag('event', name, data || {}); } catch (e) {}
 }
 /* every cut goes through here so a clip never inherits the double speed the reel gives the walks */
-const cut = async (clip, loop, rate) => {
+let held = 0;   /* goes up with every cut, so a clip being held on screen (stay, below) knows when something else has taken its place */
+const cut = async (clip, loop, rate, mine) => {
+  if (!mine) held++;
   IM.film.classList.remove('push');
   const v = await IM.filmCut(clip, loop); v.playbackRate = rate || 1;
   setTimeout(() => { if (v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 350);   /* a clip a phone left paused gets one more push */
   return v;
 };
+
+/* A real clip is one plain cut with no loop built into the file. Until 2026-12-24 each one dissolved back to its own first frame after five seconds,
+   which landed on the snapshot and read as the clip starting over (Mike saw it on every moving shot). In the day a moment now plays once, straight through the snapshot.
+   A screen that waits on the visitor uses stay(): it fades the clip back into itself near the end, for as long as nothing else is cut in. */
+async function stay(clip) {
+  const real = /^r_/.test(clip), mine = ++held;
+  for (;;) {
+    const v = await cut(clip, !real, 1, true);
+    if (!reduced) IM.film.classList.add('push');
+    if (!real) return;
+    await IM.ended(v, Math.max(2000, ((v.duration || 6) - 0.5) * 1000));
+    if (mine !== held) return;
+  }
+}
 
 /* ---------- loading: the morning first, then each stop behind it ---------- */
 const needWalk = c => Promise.all([IM.shot(c), IM.load('s-' + c, 'media/amb-' + c + '.mp3', true)]);
@@ -248,7 +264,7 @@ async function day() {
     await IM.ended(video, 7500);
     if (!IM.live(id)) return;
 
-    await blink(() => cut(won.scene, true));
+    await blink(() => cut(won.scene, false));   /* once through, no loop: the snapshot is taken while it plays */
     if (!reduced) IM.film.classList.add('push');   /* a slow push in, so a clip shot on a tripod never reads as a photograph */
     IM.ambStop(clip, 0.7); IM.ambTo(amb, 1, 0.8);
     if (amb !== s.bed) IM.ambTo(s.bed, 0.12, 0.8);
@@ -524,7 +540,7 @@ function askShow(n) {
   $('mailSaid').textContent = [$('fName').value.trim(), whenText() || 'Dates open', whoText()].filter(Boolean).join(' \u00b7 ');   /* what Mike is about to get, said back to them */
   if (a.input) $(a.input).focus({ preventScroll: true });   /* inside the tap that brought them here, or a phone will not raise its keyboard */
   const clip = a.clip();
-  if (clip && IM.urls['v-' + clip]) cut(clip, true).then(() => { if (!reduced) IM.film.classList.add('push'); });
+  if (clip && IM.urls['v-' + clip]) stay(clip);
   IM.scrim(false); IM.musicStop(1.2); IM.ambStopAll(0.8, a.amb); IM.ambTo(a.amb, 0.5, 0.9);
   IM.say(a.vo, false);
   track('day_ask_' + (n + 1));
