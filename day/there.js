@@ -17,9 +17,11 @@ const STOPS = [
   { key: 'food', time: '1:00 p.m.', sun: '43%', period: 1, bed: 'bed_day', q: 'A menu, or the big spread?', vo: 'walk_food',
     l: { tag: 'A menu', result: 'A table by the water', scene: 'r_food_l', x: 'rx_food_l', amb: 'bed_day', line: 'real_food_l', brief: 'lunch at a table by the water' },
     r: { tag: 'The big spread', result: 'The big spread', scene: 'r_food_r', x: 'rx_food_r', line: 'real_food_r', brief: 'a big spread at lunch' } },
-  { key: 'do', time: '2:30 p.m.', sun: '54%', period: 1, bed: 'bed_day', q: 'Do nothing, or do something?', vo: 'walk_do',
+  /* kidsKey = on the family route this stop has its own fork picture and walks (media named park_*): the right-hand way is a nature park, not the catamaran */
+  { key: 'do', kidsKey: 'park', time: '2:30 p.m.', sun: '54%', period: 1, bed: 'bed_day', q: 'Do nothing, or do something?', vo: 'walk_do',
     l: { tag: 'A hammock', result: 'A hammock', scene: 'r_do_l', x: 'rx_do_l', line: 'arr_do_l', brief: 'a hammock for the afternoon' },
-    r: { tag: 'The catamaran', result: 'The catamaran', scene: 'r_do_r', x: 'rx_do_r', line: 'real_do_r', brief: 'a catamaran at the dock' } },
+    r: { tag: 'The catamaran', result: 'The catamaran', scene: 'r_do_r', x: 'rx_do_r', line: 'real_do_r', brief: 'a catamaran at the dock',
+         kids: { tag: 'The park', result: 'A day at the park', scene: 'r_do_r_k', x: 'rx_do_r_k', amb: 'park', line: 'real_do_r_k', brief: 'an afternoon at a nature park' } } },
   { key: 'room', time: '4:45 p.m.', sun: '67%', period: 1, bed: 'bed_day', q: 'Ground floor, or top floor?', vo: 'walk_room',
     l: { tag: 'The swim-out', result: 'A swim-out suite', scene: 'r_room_l', x: 'rx_room_l', line: 'real_room_l', brief: 'a swim-out suite' },
     r: { tag: 'Up high', result: 'A balcony up high', scene: 'r_room_r', x: 'rx_room_r', line: 'real_room_r', brief: 'a balcony up high' } },
@@ -42,6 +44,7 @@ IM.lines = {
   real_food_r: 'The big spread. Take a lap before you commit.',
   arr_do_l: 'A hammock. Wake me for dinner.',
   real_do_r: 'The catamaran. Just the wind from here.',
+  real_do_r_k: "The park. Those are manatees. Nobody's in a hurry here.",
   real_room_l: 'The swim-out. Your terrace ends in the pool.',
   real_room_r: 'The top floor. All of that is your view.',
   arr_dinner_l: 'On the sand. Shoes off.',
@@ -98,22 +101,29 @@ const sfx = n => IM.load('s-' + n, 'media/amb-' + n + '.mp3', true);
 const needScene = w => w.amb ? Promise.all([IM.shot(w.scene), IM.still(w.scene, w.scene + '.jpg'), sfx(w.amb)]) : IM.clip(w.scene); /* amb = a sound borrowed from a bed or another scene, for a clip with no usable sound of its own */
 const forKids = w => Object.assign({}, w, w.kids);
 const sides = s => [s.l, s.r].flatMap(w => w.kids ? [w, forKids(w)] : [w]);
-const needStop = i => {
-  const s = STOPS[i];
-  return Promise.all([sfx(s.bed), IM.shot('idle_' + s.key), IM.still('fork_' + s.key, 'idle_' + s.key + '.jpg'), needWalk(s.key + '_l'), needWalk(s.key + '_r'),
-    IM.voice(s.vo), s.voKids ? IM.voice(s.voKids) : null].concat(sides(s).map(needScene), sides(s).map(w => IM.voice(w.line))));
+const keyOf = (s, kids) => kids && s.kidsKey ? s.kidsKey : s.key;   /* which fork picture and walks a stop uses on this route */
+const onKids = () => !!taken[0] && taken[0].d === 'r';
+const needStop = (i, kids) => {
+  const s = STOPS[i], k = keyOf(s, kids);
+  const ws = s.kidsKey ? [pickOf(s, 'l', kids), pickOf(s, 'r', kids)] : sides(s);   /* a stop with a family version fetches only the moments of the route it is on */
+  return Promise.all([sfx(s.bed), IM.shot('idle_' + k), IM.still('fork_' + k, 'idle_' + k + '.jpg'), needWalk(k + '_l'), needWalk(k + '_r'),
+    IM.voice(s.vo), s.voKids ? IM.voice(s.voKids) : null].concat(ws.map(needScene), ws.map(w => IM.voice(w.line))));
 };
 const REEL_SHOTS = ['t_plane', 'x_bfast_a', 't_golden', 't_last'];
 const reelBase = () => Promise.all([IM.sound('music', 'reel.mp3')].concat(REEL_SHOTS.map(IM.shot), ['there_fin', 'ask_when', 'ask_who', 'ask_name', 'ask_mail'].map(IM.voice)));
 /* Loading keeps two stops ahead of the visitor and no more, so somebody who leaves early has not downloaded the whole day.
      want(n) = stop n, or the reel's own shots once n runs past the last stop. Each is fetched once. */
-const ready = [];
-const want = n => ready[n] || (ready[n] = n < STOPS.length ? needStop(n) : reelBase());
+const ready = {};
+const want = n => {
+  if (n >= STOPS.length) return ready.reel || (ready.reel = reelBase());
+  const kids = onKids() && !!STOPS[n].kidsKey, id = n + (kids ? 'k' : '');   /* a stop with a family version is fetched once for each route that asks for it */
+  return ready[id] || (ready[id] = needStop(n, kids));
+};
 const ahead = async n => { for (let k = n; k <= Math.min(n + 2, STOPS.length); k++) await want(k); };
 const needReel = () => Promise.all([want(STOPS.length)].concat(taken.map(t => IM.shot(t.x)), taken.map(t => IM.shot('f_' + t.clip))));
 const pickOf = (s, d, kids) => kids && s[d].kids ? forKids(s[d]) : s[d];
 const fromCode = code => STOPS.map((s, i) => { const d = code[i], w = pickOf(s, d, code[0] === 'r');
-  return { key: s.key, d, time: s.time, clip: s.key + '_' + d, scene: w.scene, x: w.x, result: w.result, brief: w.brief }; });
+  return { key: s.key, d, time: s.time, clip: keyOf(s, code[0] === 'r') + '_' + d, scene: w.scene, x: w.x, result: w.result, brief: w.brief }; });
 const needShared = t => Promise.all([needReel()].concat(t.map(x => IM.shot(x.scene)), t.map(x => IM.still(x.scene, x.scene + '.jpg'))));
 /* the eye sits in the middle of whatever room the cover's words leave above them, on any screen */
 function placeEye() {
@@ -235,22 +245,22 @@ async function day() {
     await Promise.all([want(i), i === 0 ? IM.say('there_go', false) : sleep(1500)]);
     if (!IM.live(id)) return;
 
-    await cut('idle_' + s.key, true);
-    IM.backdrop('fork_' + s.key);
+    const kids = onKids(), k = keyOf(s, kids), wl = pickOf(s, 'l', kids), wr = pickOf(s, 'r', kids);
+    await cut('idle_' + k, true);
+    IM.backdrop('fork_' + k);
     IM.cardOff();
     await sleep(reduced ? 60 : 500);
     $('askTime').textContent = s.time; $('askQ').textContent = s.q; $('askHint').textContent = i === 0 ? 'Tap the way you would go' : ''; $('askHint').hidden = i > 0;
-    $('wayLt').textContent = s.l.tag; $('wayRt').textContent = s.r.tag;
-    $('wayL').setAttribute('aria-label', s.l.tag); $('wayR').setAttribute('aria-label', s.r.tag);
+    $('wayLt').textContent = wl.tag; $('wayRt').textContent = wr.tag;
+    $('wayL').setAttribute('aria-label', wl.tag); $('wayR').setAttribute('aria-label', wr.tag);
     $('ask').classList.add('on'); stage.classList.add('ways-on');
-    const kids = taken[0] && taken[0].d === 'r';
     IM.say(s.voKids && kids ? s.voKids : s.vo, false);
     const d = await pickWay();
     waysOff();
     if (!d || !IM.live(id)) return;
 
     IM.hush(); IM.blip('tick'); track('day_turn_' + (i + 1), { pick: d });
-    const clip = s.key + '_' + d, won = pickOf(s, d, kids);
+    const clip = k + '_' + d, won = d === 'l' ? wl : wr;
     const video = await cut(clip, false);
     const amb = sceneAmb(won);
     if (s.approach) {
