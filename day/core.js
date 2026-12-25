@@ -42,6 +42,9 @@ const IM = (() => {
       job().finally(() => { running--; pump(); });
     }
   }
+  /* a second address holding the same files (the previous pinned build). The CDN now and then refuses a file at one address for good
+     ("package size exceeded"), and serves the same file at the other. */
+  const alt = window.CV_DAY_ALT || '';
   function load(key, path, audio) {
     if (jobs[key]) return jobs[key];
     jobs[key] = new Promise(resolve => {
@@ -49,7 +52,7 @@ const IM = (() => {
         /* three tries: a phone signal drops, and a CDN can refuse one file of a burst the first time it is asked for it */
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            const res = await fetch(path);
+            const res = await fetch(attempt === 1 && alt ? alt + path : path);
             if (!res.ok) throw new Error(path);
             if (audio) {
               const raw = await res.arrayBuffer();
