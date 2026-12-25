@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spend a day there</title>
+<meta name="claude:search" content="A full-screen, first-person day at a beach resort that you steer by tapping, about three minutes long. You wake up in the room, walk the resort and take seven turns: which side, beach or pool, lunch, the afternoon, the room, dinner and the night. Each illustrated walk ends with a blink, and then you are in the moment, shown with real resort footage and its sound. It finishes with a reel of the day cut to music, one sentence describing the resort you walked, and a short form to send that day to Mike. A playable prototype of an immersive resort matcher.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mouse+Memoirs&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="core.css">
+<style>
+.eye{position:absolute;top:0;height:100%;left:var(--pl);width:var(--pw);filter:blur(11px);transition:filter 1.5s var(--ease)}
+.eye-in{position:absolute;inset:0;background:#0a3a33 center/cover no-repeat;filter:saturate(1.5);
+  clip-path:ellipse(45% 5% at 50% var(--ey,40%));animation:breathe 5.5s ease-in-out infinite;transition:clip-path 1.5s var(--ease),filter 1.5s var(--ease)}
+.cover.leaving .eye{filter:blur(0)}
+.cover.leaving .eye-in{animation:none;clip-path:ellipse(160% 160% at 50% var(--ey,40%));filter:none}
+@keyframes breathe{0%,100%{clip-path:ellipse(45% 4.2% at 50% var(--ey,40%))}50%{clip-path:ellipse(45% 7.6% at 50% var(--ey,40%))}}
+@media (max-height:900px){.cover{--ey:36%}}
+@media (max-height:780px){.cover{--ey:27%}}
+@media (max-height:680px){.cover{--ey:19%}}
+
+/* the stage must never scroll: a tapped form field (or anything else brought into view) would otherwise slide the whole picture off its frame */
+.stage{overflow:hidden;overflow:clip}
+.cover .lede{margin-bottom:10px}
+.bonus{margin:0 0 20px;font-size:14.5px;font-weight:600;color:var(--gold)}
+.ask{top:17%}
+.stage[data-split="side"] .ask{top:17%}
+.way{position:absolute;z-index:4;top:0;height:100%;width:calc(var(--pw) / 2);margin:0;border:0;padding:0;background:transparent;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .5s}
+.way.l{left:var(--pl)}
+.way.r{left:calc(var(--pl) + var(--pw) / 2)}
+.stage.ways-on .way{opacity:1;pointer-events:auto}
+.way::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,15,12,.6),rgba(0,15,12,0) 42%);transition:opacity .3s}
+.way::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(244,163,41,.38),rgba(244,163,41,0) 62%);opacity:0;transition:opacity .3s}
+.way:focus-visible::after{opacity:1}
+/* hover only where there is a mouse: on a phone the side tapped last stays "hovered", which lit it gold at the next choice */
+@media (hover:hover){.way:hover::after{opacity:1}}
+.film.push video.on{animation:push 11s ease-out both}
+@keyframes push{from{transform:scale(1)}to{transform:scale(1.08)}}
+.stage[data-wide="1"] .caption{width:calc(var(--pw) - 44px)}
+.way:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.way-tag{position:absolute;z-index:1;bottom:9%;display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:999px;background:var(--sand);color:var(--ink);
+  font-weight:600;font-size:14.5px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.42);animation:nudge-l 1.8s ease-in-out infinite}
+.way-tag svg{width:14px;height:14px;flex:none}
+.way.l .way-tag{left:12px}
+.way.r .way-tag{right:12px;animation-name:nudge-r}
+@keyframes nudge-l{0%,100%{transform:translateX(0)}50%{transform:translateX(-5px)}}
+@keyframes nudge-r{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+
+/* The blink: two soft eyelids close over the end of a walk and open on the moment you walked to. */
+.lids{position:absolute;z-index:2;top:0;height:100%;left:var(--pl);width:var(--pw);overflow:hidden;pointer-events:none}
+.lids i{position:absolute;left:-20%;width:140%;height:70%;background:var(--night);filter:blur(12px);transition:transform .5s cubic-bezier(.2,.75,.25,1)}
+.lids i:first-child{top:-12%;border-radius:0 0 50% 50%/0 0 26% 26%;transform:translateY(-104%)}
+.lids i:last-child{bottom:-12%;border-radius:50% 50% 0 0/26% 26% 0 0;transform:translateY(104%)}
+.lids.shut i{transform:none;transition:transform .17s ease-in}
+
+/* The snapshot: a soft flash as each moment is saved to the roll. */
+.flash{position:absolute;z-index:5;top:0;height:100%;left:var(--pl);width:var(--pw);background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .42s ease-out}
+@keyframes flash{0%{opacity:0}12%{opacity:.6}100%{opacity:0}}
+
+/* The roll: one frame per stop, filled in as the day goes. It sits on the time card between stops. */
+.roll{display:flex;justify-content:center;gap:6px}
+.roll i{width:32px;height:43px;border-radius:8px;border:1.5px dashed rgba(255,255,255,.3);background:rgba(255,255,255,.05) center/cover no-repeat}
+.roll i.got{border:2px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.roll i.new{animation:pop .7s var(--ease) .4s both}
+@keyframes pop{0%{transform:scale(2.3) rotate(-7deg);opacity:0}60%{transform:scale(.94) rotate(2deg);opacity:1}100%{transform:none;opacity:1}}
+
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0 0 14px;padding:0;list-style:none}
+.strip li{min-width:0;text-align:center}
+.strip i{display:block;aspect-ratio:3/4;border-radius:8px;background:#0a3a33 center/cover no-repeat;box-shadow:0 0 0 1.5px rgba(244,163,41,.85)}
+.strip small{display:block;margin-top:5px;font-size:clamp(9.5px,2.6vw,11px);font-weight:600;color:rgba(255,255,255,.74);white-space:nowrap}
+/* The send step: the same sheet turns into a short form, then a thank-you. */
+.sheet [hidden]{display:none}
+.sheet h2.sm{font-size:clamp(32px,9vw,42px)}
+.field{display:block;margin:0 0 12px;font-size:13px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.82)}
+.field input{display:block;width:100%;margin-top:6px;min-height:50px;padding:0 14px;border:1.5px solid rgba(255,255,255,.26);border-radius:14px;background:rgba(255,255,255,.08);
+  color:#fff;font:inherit;font-size:16px;font-weight:500;letter-spacing:0}
+.field input::placeholder{color:rgba(255,255,255,.42);font-weight:400}
+.field input:focus-visible{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(244,163,41,.28)}
+.sheet .err{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,124,91,.16);border:1px solid rgba(255,124,91,.6);font-size:14px;color:#fff}
+.sheet .brief{margin:0 0 14px;padding:1px 0 1px 13px;border-left:3px solid var(--gold);font-size:17px;line-height:1.4;font-weight:500;color:#fff}
+@media (prefers-reduced-motion:reduce){.eye,.eye-in{transition-duration:.01s !important;animation:none !important}.way-tag,.roll i.new{animation:none}.lids,.flash{display:none}}
+</style>
+</head>
+<body>
+<main class="stage" id="stage" data-split="stack">
+  <div class="backdrop" id="backdrop"></div>
+  <div class="film" id="film"><video id="fa" muted playsinline loop preload="auto"></video><video id="fb" muted playsinline loop preload="auto"></video></div>
+  <button class="pane a off gone" id="paneA" type="button"><video muted playsinline loop preload="auto"></video><span class="tag"></span></button>
+  <button class="pane b off gone" id="paneB" type="button"><video muted playsinline loop preload="auto"></video><span class="tag"></span></button>
+  <div class="ask" id="ask"><span class="ask-time" id="askTime"></span><h2 id="askQ"></h2><p class="hint" id="askHint"></p></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="stamp" id="stamp"></div>
+  <p class="caption" id="caption" aria-live="polite"></p>
+  <div class="reelbar" id="reelbar" aria-hidden="true"></div>
+  <div class="reelcap" id="reelcap" aria-hidden="true"><small id="reelSmall"></small><strong id="reelBig"></strong></div>
+  <div class="card" id="card" aria-hidden="true">
+    <div class="card-big" id="cardBig"></div>
+    <div class="card-sub" id="cardSub"></div>
+    <div class="sun" id="sun"><div class="sun-dot" id="sunDot"></div><span>Morning</span><span>Afternoon</span><span>Night</span></div>
+  </div>
+  <div class="lids" id="lids" aria-hidden="true"><i></i><i></i></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <button class="way l" id="wayL" type="button"><span class="way-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="wayLt"></span></span></button>
+  <button class="way r" id="wayR" type="button"><span class="way-tag"><span id="wayRt"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>
+
+  <section class="end" id="end" aria-label="Your day">
+    <div class="sheet" id="sheet">
+      <div id="viewDay">
+        <p class="eyebrow">The day you just walked</p>
+        <h2><span>It's a real place.</span> <span>I know which one.</span></h2>
+        <ul class="strip" id="strip"></ul>
+        <p class="brief" id="brief"></p>
+        <p>Tell me when you'd go. I'll send you the two or three resorts where that's an ordinary day.</p>
+        <button class="btn" id="send" type="button">Send my day to Mike</button>
+        <div class="row"><button class="link" id="rewatch" type="button">Watch my reel again</button><button class="link" id="again" type="button">Walk it again</button></div>
+        <p class="fine">The places you stopped at are real resorts, all but dinner on the sand. The walks between them are illustrations.</p>
+      </div>
+      <form id="viewForm" hidden novalidate>
+        <p class="eyebrow">Send your day to Mike</p>
+        <h2 class="sm">Where do I send your resorts?</h2>
+        <label class="field">Your name<input id="fName" name="name" type="text" autocomplete="name" autocapitalize="words" placeholder="Jamie Ortiz"></label>
+        <label class="field">Email<input id="fEmail" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="jamie@example.com"></label>
+        <label class="field">When would you go?<input id="fWhen" name="when" type="text" autocomplete="off" placeholder="March, about a week"></label>
+        <label class="field">Who's going?<input id="fWho" name="who" type="text" autocomplete="off" placeholder="Two adults, two kids (6 and 9)"></label>
+        <p class="err" id="fErr" role="alert" hidden></p>
+        <button class="btn" id="fSend" type="submit">Send it</button>
+        <div class="row"><button class="link" id="fBack" type="button">Back to my day</button></div>
+        <p class="fine">Your seven turns and the sentence about your resort go with it. Nothing else does.</p>
+      </form>
+      <div id="viewSent" hidden>
+        <p class="eyebrow">Sent</p>
+        <h2><span>Got it, <span id="sentName" style="display:inline"></span>.</span> <span>Leave it with me.</span></h2>
+        <p id="sentText"></p>
+        <p class="note" id="sentNote"></p>
+        <div class="row"><button class="link" id="rewatch2" type="button">Watch my reel again</button><button class="link" id="again2" type="button">Walk it again</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cover" id="cover">
+    <div class="eye"><div class="eye-in" id="eye"></div></div>
+    <div class="cover-copy">
+      <p class="eyebrow">Don't know where to stay yet?</p>
+      <h1>Show me your perfect day.</h1>
+      <p class="lede">My questionnaire, without the form. Spend a day at a resort your way, in seven taps. Add when and who's going, and I'll match you to where that day is real. Three minutes, best with sound.</p>
+      <p class="bonus">Bonus: you get a reel of your day at the end.</p>
+      <button class="btn" id="start" type="button" disabled>Loading the morning</button>
+      <p class="from">From Mike at Caballeros Vacations</p>
+    </div>
+  </section>
+  <header class="top">
+    <span class="brand">Caballeros Vacations</span>
+    <button class="sound" id="sound" type="button" aria-pressed="true" aria-label="Sound">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="currentColor"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <span id="soundLabel">Sound on</span>
+    </button>
+  </header>
+</main>
+<script src="core.js"></script>
+<script src="there.js"></script>
+</body>
+</html>

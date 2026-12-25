@@ -12,7 +12,7 @@ const STOPS = [
   { key: 'day', time: '11:30 a.m.', sun: '32%', period: 0, bed: 'bed_day', q: 'Beach, or pool?', vo: 'walk_day',
     l: { tag: 'The beach', result: 'The beach', scene: 'r_day_l', x: 'rx_day_l', line: 'real_day_l', brief: 'on a white-sand beach' },
     /* kids = what this side becomes once the visitor has taken the family side at the first stop */
-    r: { tag: 'The pool', result: 'The pool', scene: 'r_day_r', x: 'rx_day_r', amb: 'bed_day', line: 'real_day_r', brief: 'built around the pool',
+    r: { tag: 'The pool', result: 'The pool', scene: 'r_day_r', x: 'rx_day_r', amb: 'chair_a', line: 'real_day_r', brief: 'built around the pool',
          kids: { scene: 'r_day_r_k', x: 'rx_day_r_k', amb: 'r_who_r', line: 'real_day_r_k' } } },
   { key: 'food', time: '1:00 p.m.', sun: '43%', period: 1, bed: 'bed_day', q: 'A menu, or the big spread?', vo: 'walk_food',
     l: { tag: 'A menu', result: 'A table by the water', scene: 'r_food_l', x: 'rx_food_l', amb: 'bed_day', line: 'real_food_l', brief: 'lunch at a table by the water' },
@@ -28,7 +28,7 @@ const STOPS = [
     l: { tag: 'On the sand', result: 'Dinner on the sand', scene: 'dinner_a', x: 'x_dinner_a', line: 'arr_dinner_l', brief: 'dinner on the sand' },
     r: { tag: 'The rooftop', result: 'Dinner on the rooftop', scene: 'r_dinner_r', x: 'rx_dinner_r', line: 'real_dinner_r', brief: 'dinner on the rooftop' } },
   { key: 'night', time: '10:45 p.m.', sun: '96%', period: 2, bed: 'bed_night', q: 'How does tonight end?', vo: 'walk_night', approach: true,
-    l: { tag: 'The fire pit', result: 'A fire, and nowhere to be', scene: 'r_night_l', x: 'rx_night_l', amb: 'bed_night', line: 'real_night_l', brief: 'quiet nights by a fire' },
+    l: { tag: 'The fire pit', result: 'A fire, and nowhere to be', scene: 'r_night_l', x: 'rx_night_l', amb: 'night_a', line: 'real_night_l', brief: 'quiet nights by a fire' },
     r: { tag: 'The party', result: 'The fire show', scene: 'r_night_r', x: 'rx_night_r', line: 'arr_night_r', brief: 'a party after dark' } }
 ];
 IM.lines = {
@@ -56,6 +56,7 @@ stage.addEventListener('scroll', () => { if (stage.scrollTop || stage.scrollLeft
 let taken = [];
 /* every cut goes through here so a clip never inherits the double speed the reel gives the walks */
 const cut = async (clip, loop, rate) => {
+  IM.film.classList.remove('push');
   const v = await IM.filmCut(clip, loop); v.playbackRate = rate || 1;
   setTimeout(() => { if (v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }, 350);   /* a clip a phone left paused gets one more push */
   return v;
@@ -63,15 +64,17 @@ const cut = async (clip, loop, rate) => {
 
 /* ---------- loading: the morning first, then each stop behind it ---------- */
 const needWalk = c => Promise.all([IM.shot(c), IM.load('s-' + c, 'media/amb-' + c + '.mp3', true)]);
-const needScene = w => w.amb ? Promise.all([IM.shot(w.scene), IM.still(w.scene, w.scene + '.jpg')]) : IM.clip(w.scene); /* a scene that raises a background bed has no sound file of its own */
+/* The two background beds are long and plain (breeze and far-off water by day, crickets by night) because they sit under every choice for as long as the visitor takes.
+   Until 2026-12-24 they were 6 s loops borrowed from the pool-chair and fire scenes, so a glass of ice clinked every five seconds all day (Mike heard it). Those sounds now belong to the pool and the fire pit only. */
+const sfx = n => IM.load('s-' + n, 'media/amb-' + n + '.mp3', true);
+const needScene = w => w.amb ? Promise.all([IM.shot(w.scene), IM.still(w.scene, w.scene + '.jpg'), sfx(w.amb)]) : IM.clip(w.scene); /* amb = a sound borrowed from a bed or another scene, for a clip with no usable sound of its own */
 const forKids = w => Object.assign({}, w, w.kids);
 const sides = s => [s.l, s.r].flatMap(w => w.kids ? [w, forKids(w)] : [w]);
 const needStop = i => {
   const s = STOPS[i];
-  return Promise.all([IM.shot('idle_' + s.key), IM.still('fork_' + s.key, 'idle_' + s.key + '.jpg'), needWalk(s.key + '_l'), needWalk(s.key + '_r'),
+  return Promise.all([sfx(s.bed), IM.shot('idle_' + s.key), IM.still('fork_' + s.key, 'idle_' + s.key + '.jpg'), needWalk(s.key + '_l'), needWalk(s.key + '_r'),
     IM.voice(s.vo), s.voKids ? IM.voice(s.voKids) : null].concat(sides(s).map(needScene), sides(s).map(w => IM.voice(w.line))));
 };
-const beds = () => Promise.all([IM.load('s-bed_day', 'media/amb-chair_a.mp3', true), IM.load('s-bed_night', 'media/amb-night_a.mp3', true)]);
 const REEL_SHOTS = ['t_plane', 'x_bfast_a', 't_golden', 't_last'];
 const reelBase = () => Promise.all([IM.voice('there_fin'), IM.sound('music', 'reel.mp3')].concat(REEL_SHOTS.map(IM.shot)));
 /* Loading keeps two stops ahead of the visitor and no more, so somebody who leaves early has not downloaded the whole day.
@@ -81,7 +84,7 @@ const want = n => ready[n] || (ready[n] = n < STOPS.length ? needStop(n) : reelB
 const ahead = async n => { for (let k = n; k <= Math.min(n + 2, STOPS.length); k++) await want(k); };
 const needReel = () => Promise.all([want(STOPS.length)].concat(taken.map(t => IM.shot(t.x)), taken.map(t => IM.shot('f_' + t.clip))));
 IM.still('open', 'open.jpg').then(() => { if (IM.urls['p-open']) $('eye').style.backgroundImage = 'url(' + IM.urls['p-open'] + ')'; })
-  .then(() => Promise.all([IM.clip('open'), IM.voice('open'), IM.voice('there_go'), beds()]))
+  .then(() => Promise.all([IM.clip('open'), IM.voice('open'), IM.voice('there_go'), sfx('bed_day')]))
   .then(async () => {
     const b = $('start'); b.disabled = false; b.textContent = 'Wake up there';
     await want(0); await want(1);
@@ -191,6 +194,7 @@ async function day() {
     if (!IM.live(id)) return;
 
     await blink(() => cut(won.scene, true));
+    if (!reduced) IM.film.classList.add('push');   /* a slow push in, so a clip shot on a tripod never reads as a photograph */
     IM.ambStop(clip, 0.7); IM.ambTo(amb, 1, 0.8);
     if (amb !== s.bed) IM.ambTo(s.bed, 0.12, 0.8);
     taken.push({ key: s.key, d, time: s.time, clip, scene: won.scene, x: won.x, result: won.result, brief: won.brief });
