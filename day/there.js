@@ -3,6 +3,13 @@
    The reel at the end is cut from the walks sped up plus a closer shot of each stop. The last card puts the turns into one sentence and takes the visitor's details.
    The real clips carry neutral names: nothing a browser receives says where they were shot, and nothing here says which resort fits which turn. */
 const { $, sleep, reduced } = IM;
+/* A preview copy of this page reaches the browser through Cloudflare, which swaps the Google Fonts link for its own copy of the fonts at an address
+   this frame is not allowed to read, so every word fell back to a plain face (found 2026-12-26). When the link is gone, it is put back. */
+if (!document.querySelector('link[href*="fonts.googleapis.com/css"]')) {
+  const l = document.createElement('link'); l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Mouse+Memoirs&family=Work+Sans:wght@400;500;600&display=swap';
+  document.head.append(l);
+}
 
 /* scene = the moment you arrive in, x = the closer shot the reel adds, amb = a background bed to raise when the scene has no sound of its own */
 const STOPS = [
@@ -160,7 +167,7 @@ function placeEye() {
   }
 }
 placeEye(); addEventListener('resize', placeEye);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeEye);
+if (document.fonts && document.fonts.ready) { document.fonts.ready.then(placeEye); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', placeEye); }   /* a face that arrives late moves the words, so the card is placed again */
 /* the cover dreams: every few seconds the sleeping eye opens on one of the real places (the shared day's own, when there is one) and closes again */
 let dreaming = 0;
 function dream(scenes) {
