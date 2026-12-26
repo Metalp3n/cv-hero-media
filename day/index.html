@@ -50,6 +50,24 @@
 .cover.leaving .dream{opacity:0}
 /* on a wide screen the cover's words sit in the same centre column as everything after them, under the eye */
 @media (min-width:860px){.cover-copy{left:50%;right:auto;bottom:7vh;width:min(520px,calc(100vw - 48px));padding:0;transform:translateX(-50%)}}
+/* Mike's hello sits where the sleeping eye was: a card that waits for a tap. The eye stays out of sight until the wake-up. */
+.intro{position:absolute;z-index:2;left:50%;top:var(--it,56px);height:var(--ih,0px);aspect-ratio:4/5;transform:translateX(-50%);margin:0;padding:0;border:0;border-radius:22px;overflow:hidden;
+  background:#012a24;cursor:pointer;box-shadow:0 0 0 2px rgba(244,163,41,.9),0 18px 46px rgba(0,0,0,.5);transition:opacity .5s}
+.intro[hidden]{display:none}
+.intro video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.intro-tap{position:absolute;left:50%;top:7%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:10px 16px 10px 11px;border-radius:999px;background:var(--gold);color:var(--ink);
+  font-weight:600;font-size:15px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:opacity .3s}
+.intro-tap svg{width:20px;height:20px;flex:none}
+.intro-tap small{font-size:12px;font-weight:600;opacity:.7}
+.intro.playing .intro-tap{opacity:0}
+.intro.small .intro-tap{padding:8px 13px 8px 9px;font-size:13.5px;gap:6px}
+.intro.small .intro-tap small{display:none}
+.intro:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.cover.has-intro .eye,.cover.has-intro .dream{opacity:0}
+.cover.has-intro.leaving .eye{opacity:1}
+.cover.leaving .intro{opacity:0;pointer-events:none}
+.cover.has-intro h1{font-size:clamp(44px,12.5vw,76px);margin-bottom:10px}
+.cover.has-intro .lede{margin-bottom:8px}
 .skip{display:block;margin:12px 0 0}
 .skip[hidden]{display:none}
 .sheet .match{display:inline-block;margin:0 0 12px;padding:6px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-size:14px;font-weight:600}
@@ -240,6 +258,10 @@
   <section class="cover" id="cover">
     <div class="eye"><div class="eye-in" id="eye"></div></div>
     <div class="dream" id="dream" aria-hidden="true"><i></i></div>
+    <button class="intro" id="intro" type="button" hidden aria-label="Play a short hello from Mike, 27 seconds, with sound">
+      <video id="introV" playsinline preload="none" poster="media/intro.jpg" src="media/intro.mp4"></video>
+      <span class="intro-tap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Hear it from Mike<small>27 sec</small></span>
+    </button>
     <div class="cover-copy" id="covCopy">
       <p class="eyebrow" id="covEyebrow">Don't know where to stay yet?</p>
       <h1 id="covH">Show me your perfect day.</h1>

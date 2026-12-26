@@ -125,11 +125,27 @@ const pickOf = (s, d, kids) => kids && s[d].kids ? forKids(s[d]) : s[d];
 const fromCode = code => STOPS.map((s, i) => { const d = code[i], w = pickOf(s, d, code[0] === 'r');
   return { key: s.key, d, time: s.time, clip: keyOf(s, code[0] === 'r') + '_' + d, scene: w.scene, x: w.x, result: w.result, brief: w.brief }; });
 const needShared = t => Promise.all([needReel()].concat(t.map(x => IM.shot(x.scene)), t.map(x => IM.still(x.scene, x.scene + '.jpg'))));
-/* the eye sits in the middle of whatever room the cover's words leave above them, on any screen */
+/* Mike's hello on the first screen (not on a day somebody sent): the card waits for a tap, plays with its own sound, and steps aside at the wake-up */
+const intro = $('intro'), introV = $('introV'), HAS_INTRO = !!intro && !SHARED;
+if (HAS_INTRO) {
+  intro.hidden = false; cover.classList.add('has-intro');
+  $('covLede').textContent = 'Seven taps, three minutes, best with sound.';
+  intro.addEventListener('click', () => {
+    if (introV.paused) { introV.play().then(() => intro.classList.add('playing')).catch(() => {}); track('day_intro_play'); }
+    else { introV.pause(); intro.classList.remove('playing'); }
+  });
+  introV.addEventListener('ended', () => { intro.classList.remove('playing'); introV.load(); track('day_intro_done'); });
+}
+/* the eye sits in the middle of whatever room the cover's words leave above them, on any screen; Mike's card takes that same room when it is there */
 function placeEye() {
   const top = 56, room = $('covCopy').getBoundingClientRect().top - top - 16;
   cover.style.setProperty('--ey', Math.round(top + Math.max(room, 0) / 2) + 'px');
   cover.style.setProperty('--eh', Math.round(room < 70 ? 0 : Math.min(room / 2, stage.clientHeight * 0.17)) + 'px');
+  const pw = parseFloat(getComputedStyle(stage).getPropertyValue('--pw')) || stage.clientWidth;
+  const ih = Math.max(0, Math.min(room - 4, (pw - 40) * 1.25, 640));
+  cover.style.setProperty('--ih', Math.round(ih) + 'px');
+  cover.style.setProperty('--it', Math.round(top + Math.max(room - ih, 0) / 2) + 'px');
+  if (HAS_INTRO) intro.classList.toggle('small', ih < 340);   /* a short screen gets a small card: the tap label drops its length note to fit */
 }
 placeEye(); addEventListener('resize', placeEye);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeEye);
@@ -382,6 +398,7 @@ function begin(mine) {
   if (IM.started) return;
   IM.unlock('open');
   clearInterval(dreaming); $('dream').classList.remove('peek');
+  if (HAS_INTRO) introV.pause();
   cover.classList.add('leaving');
   setTimeout(() => { cover.hidden = true; }, 2000);
   track(mine ? (SHARED ? 'day_start_after_shared' : 'day_start') : 'day_shared_play');
