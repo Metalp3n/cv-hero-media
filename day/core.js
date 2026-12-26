@@ -81,7 +81,8 @@ const IM = (() => {
   api.unlock = primeClip => {
     api.started = true;
     if (primeClip && api.urls['v-' + primeClip]) {
-      for (const v of stage.querySelectorAll('video')) { v.src = api.urls['v-' + primeClip]; v.dataset.clip = primeClip; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      /* only the film and the two panes: any other video on the stage (Mike's hello on the cover) is not the engine's to load or play */
+      for (const v of stage.querySelectorAll('.film video, .pane video')) { v.src = api.urls['v-' + primeClip]; v.dataset.clip = primeClip; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
     }
     if (!actx) return;
     try { actx.resume(); } catch (e) {}

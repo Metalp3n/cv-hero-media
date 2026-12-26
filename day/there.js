@@ -131,8 +131,13 @@ if (HAS_INTRO) {
   intro.hidden = false; cover.classList.add('has-intro');
   $('covLede').textContent = 'Seven taps, three minutes, best with sound.';
   intro.addEventListener('click', () => {
-    if (introV.paused) { introV.play().then(() => intro.classList.add('playing')).catch(() => {}); track('day_intro_play'); }
-    else { introV.pause(); intro.classList.remove('playing'); }
+    /* the label pulses from the tap until the picture moves, so a slow connection does not read as a dead button (and a second tap in that wait does not stop it) */
+    if (intro.classList.contains('waiting')) return;
+    if (introV.paused) {
+      intro.classList.add('waiting');
+      introV.play().then(() => intro.classList.add('playing')).catch(() => {}).then(() => intro.classList.remove('waiting'));
+      track('day_intro_play');
+    } else { introV.pause(); intro.classList.remove('playing'); }
   });
   introV.addEventListener('ended', () => { intro.classList.remove('playing'); introV.load(); track('day_intro_done'); });
 }
@@ -145,7 +150,14 @@ function placeEye() {
   const ih = Math.max(0, Math.min(room - 4, (pw - 40) * 1.25, 640));
   cover.style.setProperty('--ih', Math.round(ih) + 'px');
   cover.style.setProperty('--it', Math.round(top + Math.max(room - ih, 0) / 2) + 'px');
-  if (HAS_INTRO) intro.classList.toggle('small', ih < 340);   /* a short screen gets a small card: the tap label drops its length note to fit */
+  if (HAS_INTRO && !IM.started) {
+    /* a short screen gets a small card: the tap label drops its length note to fit, on a very short one it is the play mark alone,
+       and with no room at all (a phone on its side) the card steps out, stopped, so no sound plays from a card nobody can see */
+    const gone = ih < 110;
+    if (gone && !introV.paused) { introV.pause(); intro.classList.remove('playing'); }
+    intro.hidden = gone;
+    intro.classList.toggle('small', ih < 340); intro.classList.toggle('tiny', ih < 230);
+  }
 }
 placeEye(); addEventListener('resize', placeEye);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeEye);
@@ -183,6 +195,7 @@ IM.still('open', 'open.jpg').then(() => { if (IM.urls['p-open']) $('eye').style.
       return;
     }
     b.disabled = false; b.textContent = 'Wake up there';
+    if (HAS_INTRO) introV.preload = 'metadata';   /* once the morning is in: the hello's first picture and size, so a tap on it starts at once. The film itself still waits for the tap. */
     dream(['r_who_r', 'r_do_r', 'r_day_r', 'r_dinner_r', 'r_night_r', 'r_who_l']);
     await want(0); await want(1);
   });
@@ -396,9 +409,11 @@ async function reel(id) {
 
 function begin(mine) {
   if (IM.started) return;
+  /* Mike's hello is put away before the day wakes up: stopped and emptied, so a phone has the same four videos to run as it had before the card existed,
+     and nothing with sound of its own is alive when the day's sound starts (its picture stays on the card while the cover fades) */
+  if (HAS_INTRO) { introV.pause(); intro.classList.remove('playing', 'waiting'); introV.removeAttribute('src'); introV.load(); }
   IM.unlock('open');
   clearInterval(dreaming); $('dream').classList.remove('peek');
-  if (HAS_INTRO) introV.pause();
   cover.classList.add('leaving');
   setTimeout(() => { cover.hidden = true; }, 2000);
   track(mine ? (SHARED ? 'day_start_after_shared' : 'day_start') : 'day_shared_play');

@@ -60,6 +60,8 @@
 .intro-tap svg{width:20px;height:20px;flex:none}
 .intro-tap small{font-size:12px;font-weight:600;opacity:.7}
 .intro.playing .intro-tap{opacity:0}
+.intro.waiting .intro-tap{animation:introWait .7s ease-in-out infinite alternate}
+@keyframes introWait{to{opacity:.45}}
 .intro.small .intro-tap{padding:8px 13px 8px 9px;font-size:13.5px;gap:6px}
 .intro.small .intro-tap small{display:none}
 .intro:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -68,6 +70,10 @@
 .cover.leaving .intro{opacity:0;pointer-events:none}
 .cover.has-intro h1{font-size:clamp(44px,12.5vw,76px);margin-bottom:10px}
 .cover.has-intro .lede{margin-bottom:8px}
+.intro.tiny .intro-tap{top:6%;padding:7px;font-size:0;gap:0}
+.intro.tiny .intro-tap svg{width:18px;height:18px}
+/* a phone held on its side: the words alone, small enough to clear the name at the top */
+@media (max-height:440px){.cover h1,.cover.has-intro h1{font-size:44px;margin-bottom:8px}.cover .eyebrow{margin-bottom:6px}.cover .bonus{margin-bottom:12px}.cover-copy{padding-bottom:16px}}
 .skip{display:block;margin:12px 0 0}
 .skip[hidden]{display:none}
 .sheet .match{display:inline-block;margin:0 0 12px;padding:6px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-size:14px;font-weight:600}
